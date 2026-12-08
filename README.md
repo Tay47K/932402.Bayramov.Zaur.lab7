@@ -1,1 +1,0 @@
-# 932402.Bayramov.Zaur.lab7
