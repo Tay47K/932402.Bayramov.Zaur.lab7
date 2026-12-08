@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Фотографии в альбоме</title>
+  <style>
+    body { font-family: system-ui, sans-serif; max-width: 800px; margin: 32px auto; padding: 0 16px; color: #222; }
+    form, .filter { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+    input, button { font: inherit; padding: 6px 10px; }
+    input[type=number] { width: 110px; }
+    table { width: 100%; border-collapse: collapse; }
+    th, td { text-align: left; padding: 8px; border-bottom: 1px solid #ddd; }
+    td input[type=number] { width: 64px; }
+    pre { background: #f3f3f3; padding: 12px; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+  <h1>Фотографии в альбоме</h1>
+
+  <div class="filter">
+    <input id="filter" type="number" placeholder="Альбом" aria-label="Номер альбома">
+    <button id="show">Показать</button>
+    <button id="all">Все</button>
+  </div>
+
+  <table>
+    <thead>
+      <tr><th>id</th><th>Альбом</th><th>Файл</th><th>Подпись</th><th>Порядок</th><th></th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+
+  <h2>Добавить фото</h2>
+  <form id="add">
+    <input name="album_id" type="number" placeholder="Альбом" required>
+    <input name="filename" placeholder="Файл, например cat.jpg" required>
+    <input name="caption" placeholder="Подпись">
+    <button>Добавить</button>
+  </form>
+
+  <h2>Последний ответ сервера</h2>
+  <pre id="log">—</pre>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+
+    // Запрос к API; для POST, PUT и DELETE показываем код и тело ответа
+    async function api(method, url, body) {
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: body && JSON.stringify(body)
+      });
+      const data = await res.json();
+      if (method !== 'GET' || !res.ok) {
+        $('log').textContent = `${method} ${url} → ${res.status}\n${JSON.stringify(data, null, 2)}`;
+      }
+      return data;
+    }
+
+    function button(text, onClick) {
+      const b = document.createElement('button');
+      b.textContent = text;
+      b.onclick = onClick;
+      return b;
+    }
+
+    async function load() {
+      const album = $('filter').value;
+      const photos = await api('GET', '/api/photos' + (album ? `?album_id=${album}` : ''));
+      if (!Array.isArray(photos)) return;
+      $('rows').replaceChildren();
+
+      for (const p of photos) {
+        const tr = $('rows').insertRow();
+        for (const value of [p.id, p.album_id, p.filename, p.caption]) {
+          tr.insertCell().textContent = value;
+        }
+        const order = document.createElement('input');
+        order.type = 'number';
+        order.value = p.sort_order;
+        order.setAttribute('aria-label', 'Порядок');
+        tr.insertCell().append(order);
+
+        tr.insertCell().append(
+          button('Сохранить', async () => {
+            await api('PUT', `/api/photos/${p.id}`, { sort_order: Number(order.value) });
+            load();
+          }),
+          ' ',
+          button('Удалить', async () => {
+            await api('DELETE', `/api/photos/${p.id}`);
+            load();
+          })
+        );
+      }
+    }
+
+    $('show').onclick = load;
+    $('all').onclick = () => { $('filter').value = ''; load(); };
+    $('add').onsubmit = async (e) => {
+      e.preventDefault();
+      const f = Object.fromEntries(new FormData(e.target));
+      await api('POST', '/api/photos', { ...f, album_id: Number(f.album_id) });
+      e.target.reset();
+      load();
+    };
+    load();
+  </script>
+</body>
+</html>

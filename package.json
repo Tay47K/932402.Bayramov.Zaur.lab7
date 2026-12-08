@@ -1,0 +1,15 @@
+{
+  "name": "lab7-photos",
+  "version": "1.0.0",
+  "description": "Лабораторная работа №7. SQLite и CRUD. Вариант 14: фотографии в альбоме",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "dependencies": {
+    "express": "^4.21.2"
+  }
+}
